@@ -1,6 +1,5 @@
 # TODO
 ## Minor
-- Can padding be disabled in base64? (maintain compatibility with common decoders)
 - Split the code into separate modules
 - Check comments make sense
 
