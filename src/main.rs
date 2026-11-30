@@ -21,7 +21,7 @@
 //! `hash` covers every byte before it, including the newline ending the last data line.
 //!
 //! The ed25519 signature is made over the 32 raw bytes of the SHA-256 digest
-//! followed by `timestamp` as an 8-byte big-endian unsigned integer.
+//! followed by `timestamp` as an 8-byte little-endian unsigned integer.
 
 mod acquisition;
 mod args;
@@ -119,10 +119,10 @@ struct IntegrityTrailer {
 impl IntegrityTrailer {
     fn sign(&self, signer: &Signer) -> Signature<'_> {
         let timestamp: u64 = Timestamp::now().as_second().try_into().unwrap();
-        // Signed message: raw digest bytes, then the timestamp big-endian.
+        // Signed message: raw digest bytes, then the timestamp little-endian.
         let mut msg = Vec::with_capacity(40);
         msg.extend_from_slice(&self.hash);
-        msg.extend_from_slice(&timestamp.to_be_bytes());
+        msg.extend_from_slice(&timestamp.to_le_bytes());
         Signature {
             alg: "ed25519",
             val: Box::new(signer.key.sign(&msg).to_bytes()),
@@ -132,7 +132,7 @@ impl IntegrityTrailer {
     }
 }
 
-/// Signature over `raw SHA-256 digest (32 bytes) || timestamp (8 bytes, big-endian)`.
+/// Signature over `raw SHA-256 digest (32 bytes) || timestamp (8 bytes, little-endian)`.
 #[serde_as]
 #[derive(Serialize)]
 struct Signature<'a> {
