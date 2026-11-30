@@ -8,7 +8,7 @@
 //! (e.g. /usr/share/zoneinfo, or the output of `zic`), or `--tzdata-bundled`
 //! to use the database compiled into the binary (needs `--features bundled`).
 //!
-//! Zone file (site/v1/Europe/London.ndjson):
+//! Zone file (site/v1/Europe/London.tzs.ndjson):
 //!
 //! ```text
 //! {"v":"2026b","n":"Europe/London","a":"GMT","o":0,"u":1924991999}
@@ -40,6 +40,9 @@ use crate::{
     acquisition::open_database,
     args::{BuildArgs, Cli, Command},
 };
+
+const INDEX_FILE_EXT: &'static str = ".tzsi";
+const ZONE_FILE_EXT: &'static str = ".tzs";
 
 // --------------------------------------------------------------------------
 // Data model (serialised one JSON object per line)
@@ -84,7 +87,7 @@ impl ZoneDoc<'_> {
     }
 }
 
-/// First line of index.ndjson.
+/// First line of index.tzsi.ndjson.
 #[derive(Serialize)]
 struct IndexHeader<'a> {
     /// tzdata release the whole site was generated from, e.g. "2026b"
@@ -307,7 +310,7 @@ fn build(args: BuildArgs) -> Result<()> {
             .body()?,
         )?;
 
-        let path = args.out.join(format!("{name}.ndjson"));
+        let path = args.out.join(format!("{name}{ZONE_FILE_EXT}.ndjson"));
         fs::create_dir_all(path.parent().unwrap())?;
         fs::write(&path, file)?;
         index.push((name.as_str(), trailer.hash));
@@ -324,7 +327,10 @@ fn build(args: BuildArgs) -> Result<()> {
     for (n, h) in index {
         push_line(&mut body, &IndexRow { n, h })?;
     }
-    fs::write(args.out.join("index.ndjson"), integrity.seal(body)?.0)?;
+    fs::write(
+        args.out.join(format!("index{INDEX_FILE_EXT}.ndjson")),
+        integrity.seal(body)?.0,
+    )?;
 
     eprintln!(
         "wrote {} zones to {} (tzdata {version})",
