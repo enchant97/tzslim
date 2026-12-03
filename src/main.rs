@@ -25,217 +25,23 @@
 
 mod acquisition;
 mod args;
+mod data_model;
 
 use std::fs;
 
 use anyhow::{Context, Result, bail};
 use base64::{Engine, engine::general_purpose::STANDARD as B64};
-use ed25519_dalek::{Signer as _, SigningKey};
+use ed25519_dalek::SigningKey;
 use jiff::{Span, Timestamp, tz::TimeZone};
-use serde::Serialize;
-use serde_with::{base64::Base64, serde_as};
-use sha2::{Digest, Sha256};
 
 use crate::{
     acquisition::open_database,
     args::{BuildArgs, Cli, Command},
+    data_model::*,
 };
 
 const INDEX_FILE_EXT: &'static str = ".tzsi";
 const ZONE_FILE_EXT: &'static str = ".tzs";
-
-// --------------------------------------------------------------------------
-// Data model (serialised one JSON object per line)
-// --------------------------------------------------------------------------
-#[derive(Serialize)]
-struct Transition {
-    /// Unix epoch seconds
-    #[serde(rename = "t")]
-    timestamp: i64,
-    /// Total UTC offset in seconds from this moment on
-    #[serde(rename = "o")]
-    offset: i32,
-    /// Abbreviation, e.g. "BST"
-    #[serde(rename = "a")]
-    abbreviation: String,
-}
-
-#[derive(Serialize)]
-struct ZoneHeader<'a> {
-    /// tzdata release, e.g. "2026b"
-    #[serde(rename = "v")]
-    tz_version: &'a str,
-    /// IANA name
-    #[serde(rename = "n")]
-    iana_name: &'a str,
-    /// Abbreviation in effect at generation time
-    #[serde(rename = "a")]
-    abbreviation: String,
-    /// Total UTC offset in effect at generation time
-    #[serde(rename = "o")]
-    offset: i32,
-    /// Data is valid up to here; refetch after
-    #[serde(rename = "u")]
-    valid_until: i64,
-}
-
-struct ZoneDoc<'a> {
-    header: ZoneHeader<'a>,
-    transitions: Vec<Transition>,
-}
-
-impl ZoneDoc<'_> {
-    fn body(&self) -> Result<Vec<u8>> {
-        let mut buf = Vec::new();
-        push_line(&mut buf, &self.header)?;
-        for t in &self.transitions {
-            push_line(&mut buf, t)?;
-        }
-        Ok(buf)
-    }
-}
-
-/// First line of index.tzsi.ndjson.
-#[derive(Serialize)]
-struct IndexHeader<'a> {
-    /// tzdata release the whole site was generated from, e.g. "2026b"
-    #[serde(rename = "v")]
-    tz_version: &'a str,
-    /// Unix epoch seconds when the site was generated (the same value as the
-    /// timestamp in every signature of the run)
-    #[serde(rename = "t")]
-    generated_at: i64,
-}
-
-#[serde_as]
-#[derive(Serialize)]
-struct IndexRow<'a> {
-    /// Zone name
-    #[serde(rename = "n")]
-    zone_name: &'a str,
-    #[serde_as(as = "Base64")]
-    #[serde(rename = "h")]
-    /// SHA-256 of the zone body
-    hash: Box<[u8]>,
-}
-
-/// A hash of everything above it.
-///
-/// Goes after tz-data, but before signatures
-#[serde_as]
-#[derive(Serialize)]
-struct IntegrityTrailer {
-    /// SHA-256 of every byte above this line, including the
-    /// newline ending the last data line. Always present
-    #[serde_as(as = "Base64")]
-    #[serde(rename = "h")]
-    hash: Box<[u8]>,
-}
-
-impl IntegrityTrailer {
-    fn sign(&self, signer: &Signer) -> Signature<'_> {
-        let generated_at: u64 = Timestamp::now().as_second().try_into().unwrap();
-        // Signed message: raw digest bytes, then the timestamp little-endian.
-        let mut msg = Vec::with_capacity(40);
-        msg.extend_from_slice(&self.hash);
-        msg.extend_from_slice(&generated_at.to_le_bytes());
-        Signature {
-            algorithm: "ed25519",
-            value: Box::new(signer.key.sign(&msg).to_bytes()),
-            key_id: signer.key_id.clone(),
-            generated_at,
-        }
-    }
-}
-
-/// Signature over `raw SHA-256 digest (32 bytes) || timestamp (8 bytes, little-endian)`.
-#[serde_as]
-#[derive(Serialize)]
-struct Signature<'a> {
-    /// Algorithm, currently always "ed25519"
-    #[serde(rename = "a")]
-    algorithm: &'a str,
-    /// raw signature
-    #[serde_as(as = "Base64")]
-    #[serde(rename = "v")]
-    value: Box<[u8]>,
-    /// SHA-256 of the raw public key. Lets a device
-    /// pick the right key from the ones it trusts (e.g. during key rotation)
-    #[serde_as(as = "Base64")]
-    #[serde(rename = "k")]
-    key_id: Box<[u8]>,
-    /// Creation time in Unix epoch seconds, shared by every file in one run.
-    /// It is part of the signed message, so it cannot be altered; devices can
-    /// use it to reject data older than what they already hold
-    #[serde(rename = "t")]
-    generated_at: u64,
-}
-
-fn push_line<T: Serialize>(buf: &mut Vec<u8>, value: &T) -> Result<()> {
-    serde_json::to_writer(&mut *buf, value)?;
-    buf.push(b'\n');
-    Ok(())
-}
-
-// --------------------------------------------------------------------------
-// Integrity / signing
-// --------------------------------------------------------------------------
-/// SHA-256 of a raw public key, used as the key id in signatures.
-fn key_id(public_key: &[u8; 32]) -> Box<[u8]> {
-    Sha256::digest(public_key).to_vec().into_boxed_slice()
-}
-
-/// An ed25519 signing key together with its id.
-struct Signer {
-    key: SigningKey,
-    /// SHA-256 of the public key
-    key_id: Box<[u8]>,
-}
-
-/// Produces the trailer line. It always hashes the body and signs it only
-/// when a signing key was supplied.
-struct Integrity {
-    /// None means files are written with `"sig": null`
-    signer: Option<Signer>,
-}
-
-impl Integrity {
-    fn new(key_b64: Option<&str>) -> Result<Self> {
-        let signer = key_b64
-            .map(|raw| -> Result<Signer> {
-                let bytes = B64
-                    .decode(raw.trim())
-                    .context("signing key is not valid base64")?;
-                let seed: [u8; 32] = bytes
-                    .try_into()
-                    .map_err(|_| anyhow::anyhow!("signing key must be exactly 32 bytes"))?;
-                let key = SigningKey::from_bytes(&seed);
-                let key_id = key_id(&key.verifying_key().to_bytes());
-                Ok(Signer { key, key_id })
-            })
-            .transpose()?;
-        Ok(Self { signer })
-    }
-
-    fn trailer(&self, body: &[u8]) -> IntegrityTrailer {
-        let digest = Sha256::digest(body);
-        IntegrityTrailer {
-            hash: digest.to_vec().into_boxed_slice(),
-        }
-    }
-
-    /// Append the trailer as the final NDJSON line (always present).
-    /// Returns the finished file bytes and the trailer that was written.
-    fn seal(&self, mut body: Vec<u8>) -> Result<(Vec<u8>, IntegrityTrailer)> {
-        let trailer = self.trailer(&body);
-        push_line(&mut body, &trailer)?;
-        if let Some(signer) = &self.signer {
-            let signature = trailer.sign(signer);
-            push_line(&mut body, &signature)?;
-        }
-        Ok((body, trailer))
-    }
-}
 
 // --------------------------------------------------------------------------
 // Commands
