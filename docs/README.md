@@ -18,14 +18,14 @@ When accessing NDJSON formatted data, follow below for how it is structured.
 
 - Whole file is encoded using UTF-8
 - Each line is serialised with NDJSON
-- Each line ends with a `/n` newline character
+- Each line ends with a `\n` newline character
 - Each file ends with a trailing `\n` newline character.
 
 ### Integrity Trailer
 Each file ends with a integrity trailer, the `Content Hash` always exists. Then an optional number of `Content Signature`s may follow.
 
 #### Content Hash
-The `Content Hash` is a BASE_64 encoded SHA-256 hash of the file's content.
+The `Content Hash` is a base64 encoded SHA-256 hash of the file's content.
 
 This is generated from all data before integrity trailer, including the newline of the last data line.
 
