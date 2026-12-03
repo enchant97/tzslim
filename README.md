@@ -2,7 +2,7 @@
 Compact timezone database format, designed for easy access to the latest offsets.
 
 > [!CAUTION]
-> Experimental and currently VIBE-CODED with NO developer checks
+> Experimental & Work-In-Progress
 
 ## Goal
 - Allow for applications/embedded devices to download the latest relevant timestamp information
@@ -12,6 +12,11 @@ Compact timezone database format, designed for easy access to the latest offsets
 - Be easy to pass & validate when stale
 - Be cacheable and hostable on CDNs/S3 via a static-site
 - Integrity checking built-in via content hash with cryptographic signature, allowing for a device to request over unencrypted HTTP
+
+## AI/LLM Disclaimer
+Originally vibe coded at initial commit (474a9bc), however later code will be cleaned up manually by human and improved. AI/LLM may still be used to generate small sections of code or as a starting point.
+
+Following the [0RWX](https://0rwx.com) model it started off `AI:X` and is transitioning to `AI:R`.
 
 ## License
 This project is Copyright (c) 2026 Leo Spratt, licences shown below:

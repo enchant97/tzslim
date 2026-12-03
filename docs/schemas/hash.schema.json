@@ -1,0 +1,20 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "hash.schema.json",
+    "title": "Content Hash",
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+        "h": {
+            "type": "string",
+            "title": "SHA-256 Hash",
+            "description": "The hash base64 encoded",
+            "examples": [
+                "xmgu2e3Il6GmaQuJ5Ethy3oU363d38lYhXQ2MmZV+Ik="
+            ]
+        }
+    },
+    "required": [
+        "h"
+    ]
+}

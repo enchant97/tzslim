@@ -1,0 +1,45 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "signature.schema.json",
+    "title": "Content Signature",
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+        "a": {
+            "type": "string",
+            "title": "Algorithm",
+            "examples": [
+                "ed25519"
+            ]
+        },
+        "v": {
+            "type": "string",
+            "title": "Value",
+            "description": "The signature base64 encoded",
+            "examples": [
+                "T5bJWM8hiIYr9dOmxsikAhLohZ8Vfjn86xMmsylRMa+hVtKohEDOVx6LrOG8W4BLQqWVBaEAQunOKfSEWQT1Cw=="
+            ]
+        },
+        "k": {
+            "type": "string",
+            "title": "Key ID",
+            "description": "The SHA-256 hash of the public key base64 encoded",
+            "examples": [
+                "rdIcI3GW1XVV4CKqyVo8XMhfwVjqX3CJ4/6fuc4dvxU="
+            ]
+        },
+        "t": {
+            "type": "integer",
+            "title": "Generated At",
+            "examples": [
+                1796298582
+            ]
+        }
+    },
+    "required": [
+        "a",
+        "v",
+        "k",
+        "t"
+    ]
+}

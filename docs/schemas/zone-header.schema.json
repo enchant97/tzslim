@@ -1,0 +1,47 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "zone-header.schema.json",
+    "title": "Zone Header",
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+        "v": {
+            "$ref": "tzd-version.schema.json"
+        },
+        "n": {
+            "type": "string",
+            "title": "IANA Zone Name",
+            "examples": [
+                "Europe/London"
+            ]
+        },
+        "a": {
+            "type": "string",
+            "title": "Abbreviation",
+            "examples": [
+                "GMT"
+            ]
+        },
+        "o": {
+            "type": "integer",
+            "title": "Offset",
+            "examples": [
+                0
+            ]
+        },
+        "u": {
+            "type": "integer",
+            "title": "Valid Until",
+            "examples": [
+                2048759381
+            ]
+        }
+    },
+    "required": [
+        "v",
+        "n",
+        "a",
+        "o",
+        "u"
+    ]
+}

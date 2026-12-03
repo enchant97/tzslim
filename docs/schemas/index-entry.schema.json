@@ -1,0 +1,28 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "index-entry.schema.json",
+    "title": "Index Entry",
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+        "n": {
+            "type": "string",
+            "title": "IANA Zone Name",
+            "examples": [
+                "UTC"
+            ]
+        },
+        "h": {
+            "type": "string",
+            "title": "Content Hash",
+            "description": "The content hash base64 encoded",
+            "examples": [
+                "pxHSeRJiCgbAtxc0Q27aaRKkyfuQnZf9LWK0DzPRnL8="
+            ]
+        }
+    },
+    "required": [
+        "n",
+        "h"
+    ]
+}

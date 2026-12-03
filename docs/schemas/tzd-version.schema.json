@@ -1,0 +1,11 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "tzd-version.schema.json",
+    "title": "TZ Data Version",
+    "description": "A tzdata release identifier: a four-digit year followed by a lowercase letter, such as 2026f.",
+    "type": "string",
+    "pattern": "^[0-9]{4}[a-z]$",
+    "examples": [
+        "2026f"
+    ]
+}

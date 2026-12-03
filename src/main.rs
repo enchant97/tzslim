@@ -7,21 +7,6 @@
 //! Use `--tzdata-dir` to point at any directory of compiled TZif files instead
 //! (e.g. /usr/share/zoneinfo, or the output of `zic`), or `--tzdata-bundled`
 //! to use the database compiled into the binary (needs `--features bundled`).
-//!
-//! Zone file (site/v1/Europe/London.tzs.ndjson):
-//!
-//! ```text
-//! {"v":"2026b","n":"Europe/London","a":"GMT","o":0,"u":1924991999}
-//! {"t":1774832400,"o":3600,"a":"BST"}
-//! {"t":1792976400,"o":0,"a":"GMT"}
-//! {"h":"<base64 sha256 of every byte above>"}
-//! {"a":"ed25519","v":"<base64 of signature: hash+timestamp>","k":"<base64 sha256 of public key>","t":1795723895}
-//! ```
-//! The integrity trailer is always the LAST line before any signature lines.
-//! `hash` covers every byte before it, including the newline ending the last data line.
-//!
-//! The ed25519 signature is made over the 32 raw bytes of the SHA-256 digest
-//! followed by `timestamp` as an 8-byte little-endian signed integer.
 
 mod acquisition;
 mod args;

@@ -1,0 +1,35 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "zone-transition.schema.json",
+    "title": "Zone Transition",
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+        "t": {
+            "type": "integer",
+            "title": "Timestamp",
+            "examples": [
+                1806195600
+            ]
+        },
+        "o": {
+            "type": "integer",
+            "title": "Offset Seconds",
+            "examples": [
+                3600
+            ]
+        },
+        "a": {
+            "type": "string",
+            "title": "Abbreviation",
+            "examples": [
+                "BST"
+            ]
+        }
+    },
+    "required": [
+        "t",
+        "o",
+        "a"
+    ]
+}
