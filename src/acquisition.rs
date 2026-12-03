@@ -34,7 +34,9 @@ struct PypiDigests {
 
 /// Return a directory of TZif files for the latest release, downloading it
 /// into `cache` if needed.
-fn ensure_database(cache: &Path) -> Result<PathBuf> {
+fn ensure_database(cache_fp: impl AsRef<Path>) -> Result<PathBuf> {
+    let cache_fp = cache_fp.as_ref();
+
     let meta: PypiMeta = ureq::get(PYPI_URL)
         .call()
         .context("could not reach PyPI (use --tzdata-dir to work offline)")?
@@ -46,7 +48,7 @@ fn ensure_database(cache: &Path) -> Result<PathBuf> {
         .find(|f| f.packagetype == "bdist_wheel" && f.filename.ends_with(".whl"))
         .context("no wheel published for the tzdata package")?;
 
-    let final_dir = cache.join(format!("tzdata-{}", meta.info.version));
+    let final_dir = cache_fp.join(format!("tzdata-{}", meta.info.version));
     let zoneinfo = final_dir.join("zoneinfo");
     if zoneinfo.is_dir() {
         eprintln!("using cached {}", final_dir.display());
@@ -66,7 +68,7 @@ fn ensure_database(cache: &Path) -> Result<PathBuf> {
         bail!("SHA-256 mismatch for {}: got {digest}", file.filename);
     }
 
-    let tmp = cache.join(format!(".partial-{}", meta.info.version));
+    let tmp = cache_fp.join(format!(".partial-{}", meta.info.version));
     if tmp.exists() {
         fs::remove_dir_all(&tmp)?;
     }
@@ -76,7 +78,7 @@ fn ensure_database(cache: &Path) -> Result<PathBuf> {
 }
 
 /// Unpack `tzdata/zoneinfo/**` from the wheel into `<dest>/zoneinfo/**`.
-fn extract_zoneinfo(wheel: &[u8], dest: &Path) -> Result<()> {
+fn extract_zoneinfo(wheel: &[u8], dest_fp: impl AsRef<Path>) -> Result<()> {
     let mut zip = zip::ZipArchive::new(Cursor::new(wheel))?;
     for i in 0..zip.len() {
         let mut entry = zip.by_index(i)?;
@@ -90,7 +92,7 @@ fn extract_zoneinfo(wheel: &[u8], dest: &Path) -> Result<()> {
         let Ok(rel) = path.strip_prefix("tzdata/zoneinfo") else {
             continue;
         };
-        let out = dest.join("zoneinfo").join(rel);
+        let out = dest_fp.as_ref().join("zoneinfo").join(rel);
         fs::create_dir_all(out.parent().unwrap())?;
         io::copy(&mut entry, &mut File::create(&out)?)?;
     }
@@ -111,8 +113,8 @@ fn bundled_database() -> Result<(TimeZoneDatabase, String)> {
 }
 
 /// The first line of tzdata.zi looks like "# version 2026b".
-fn iana_version(dir: &Path) -> String {
-    fs::read_to_string(dir.join("tzdata.zi"))
+fn iana_version(dir: impl AsRef<Path>) -> String {
+    fs::read_to_string(dir.as_ref().join("tzdata.zi"))
         .ok()
         .and_then(|s| {
             s.lines()
@@ -127,16 +129,16 @@ fn iana_version(dir: &Path) -> String {
 /// Returns the database, its IANA version and a description for messages.
 pub fn open_database(
     use_bundled: bool,
-    tzdata_dir: Option<PathBuf>,
-    cache_dir: PathBuf,
+    tzdata_dir: Option<impl AsRef<Path>>,
+    cache_dir: impl AsRef<Path>,
 ) -> Result<(TimeZoneDatabase, String, String)> {
     if use_bundled {
         let (db, version) = bundled_database()?;
         return Ok((db, version, "the bundled database".into()));
     }
     let dir = match &tzdata_dir {
-        Some(d) => d.clone(),
-        None => ensure_database(&cache_dir)?,
+        Some(d) => d.as_ref().to_path_buf(),
+        None => ensure_database(cache_dir)?,
     };
     let version = iana_version(&dir);
     let db = TimeZoneDatabase::from_dir(&dir)
