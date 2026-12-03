@@ -93,7 +93,7 @@ pub struct IntegrityTrailer {
 
 impl IntegrityTrailer {
     pub fn sign(&self, signer: &Signer) -> Signature<'_> {
-        let generated_at: u64 = Timestamp::now().as_second().try_into().unwrap();
+        let generated_at = Timestamp::now().as_second();
         // Signed message: raw digest bytes, then the timestamp little-endian.
         let mut msg = Vec::with_capacity(40);
         msg.extend_from_slice(&self.hash);
@@ -127,7 +127,7 @@ pub struct Signature<'a> {
     /// It is part of the signed message, so it cannot be altered; devices can
     /// use it to reject data older than what they already hold
     #[serde(rename = "t")]
-    pub generated_at: u64,
+    pub generated_at: i64,
 }
 
 pub fn push_line<T: Serialize>(buf: &mut Vec<u8>, value: &T) -> Result<()> {

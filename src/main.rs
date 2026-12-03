@@ -21,7 +21,7 @@
 //! `hash` covers every byte before it, including the newline ending the last data line.
 //!
 //! The ed25519 signature is made over the 32 raw bytes of the SHA-256 digest
-//! followed by `timestamp` as an 8-byte little-endian unsigned integer.
+//! followed by `timestamp` as an 8-byte little-endian signed integer.
 
 mod acquisition;
 mod args;
