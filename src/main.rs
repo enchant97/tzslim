@@ -14,8 +14,8 @@
 //! {"v":"2026b","n":"Europe/London","a":"GMT","o":0,"u":1924991999}
 //! {"t":1774832400,"o":3600,"a":"BST"}
 //! {"t":1792976400,"o":0,"a":"GMT"}
-//! {"hash":"<base64 sha256 of every byte above>"}
-//! {"alg":"ed25519","val":"<base64 of signature: hash+timestamp>","kid":"<base64 sha256 of public key>","timestamp":1795723895}
+//! {"h":"<base64 sha256 of every byte above>"}
+//! {"a":"ed25519","v":"<base64 of signature: hash+timestamp>","k":"<base64 sha256 of public key>","t":1795723895}
 //! ```
 //! The integrity trailer is always the LAST line before any signature lines.
 //! `hash` covers every byte before it, including the newline ending the last data line.
@@ -50,25 +50,33 @@ const ZONE_FILE_EXT: &'static str = ".tzs";
 #[derive(Serialize)]
 struct Transition {
     /// Unix epoch seconds
-    t: i64,
+    #[serde(rename = "t")]
+    timestamp: i64,
     /// Total UTC offset in seconds from this moment on
-    o: i32,
+    #[serde(rename = "o")]
+    offset: i32,
     /// Abbreviation, e.g. "BST"
-    a: String,
+    #[serde(rename = "a")]
+    abbreviation: String,
 }
 
 #[derive(Serialize)]
 struct ZoneHeader<'a> {
     /// tzdata release, e.g. "2026b"
-    v: &'a str,
+    #[serde(rename = "v")]
+    tz_version: &'a str,
     /// IANA name
-    n: &'a str,
+    #[serde(rename = "n")]
+    iana_name: &'a str,
     /// Abbreviation in effect at generation time
-    a: String,
+    #[serde(rename = "a")]
+    abbreviation: String,
     /// Total UTC offset in effect at generation time
-    o: i32,
+    #[serde(rename = "o")]
+    offset: i32,
     /// Data is valid up to here; refetch after
-    u: i64,
+    #[serde(rename = "u")]
+    valid_until: i64,
 }
 
 struct ZoneDoc<'a> {
@@ -91,20 +99,24 @@ impl ZoneDoc<'_> {
 #[derive(Serialize)]
 struct IndexHeader<'a> {
     /// tzdata release the whole site was generated from, e.g. "2026b"
-    tzdata: &'a str,
+    #[serde(rename = "v")]
+    tz_version: &'a str,
     /// Unix epoch seconds when the site was generated (the same value as the
     /// timestamp in every signature of the run)
-    generated: i64,
+    #[serde(rename = "t")]
+    generated_at: i64,
 }
 
 #[serde_as]
 #[derive(Serialize)]
 struct IndexRow<'a> {
     /// Zone name
-    n: &'a str,
+    #[serde(rename = "n")]
+    zone_name: &'a str,
     #[serde_as(as = "Base64")]
+    #[serde(rename = "h")]
     /// SHA-256 of the zone body
-    h: Box<[u8]>,
+    hash: Box<[u8]>,
 }
 
 /// A hash of everything above it.
@@ -116,21 +128,22 @@ struct IntegrityTrailer {
     /// SHA-256 of every byte above this line, including the
     /// newline ending the last data line. Always present
     #[serde_as(as = "Base64")]
+    #[serde(rename = "h")]
     hash: Box<[u8]>,
 }
 
 impl IntegrityTrailer {
     fn sign(&self, signer: &Signer) -> Signature<'_> {
-        let timestamp: u64 = Timestamp::now().as_second().try_into().unwrap();
+        let generated_at: u64 = Timestamp::now().as_second().try_into().unwrap();
         // Signed message: raw digest bytes, then the timestamp little-endian.
         let mut msg = Vec::with_capacity(40);
         msg.extend_from_slice(&self.hash);
-        msg.extend_from_slice(&timestamp.to_le_bytes());
+        msg.extend_from_slice(&generated_at.to_le_bytes());
         Signature {
-            alg: "ed25519",
-            val: Box::new(signer.key.sign(&msg).to_bytes()),
-            kid: signer.key_id.clone(),
-            timestamp,
+            algorithm: "ed25519",
+            value: Box::new(signer.key.sign(&msg).to_bytes()),
+            key_id: signer.key_id.clone(),
+            generated_at,
         }
     }
 }
@@ -140,18 +153,22 @@ impl IntegrityTrailer {
 #[derive(Serialize)]
 struct Signature<'a> {
     /// Algorithm, currently always "ed25519"
-    alg: &'a str,
+    #[serde(rename = "a")]
+    algorithm: &'a str,
     /// raw signature
     #[serde_as(as = "Base64")]
-    val: Box<[u8]>,
+    #[serde(rename = "v")]
+    value: Box<[u8]>,
     /// SHA-256 of the raw public key. Lets a device
     /// pick the right key from the ones it trusts (e.g. during key rotation)
     #[serde_as(as = "Base64")]
-    kid: Box<[u8]>,
+    #[serde(rename = "k")]
+    key_id: Box<[u8]>,
     /// Creation time in Unix epoch seconds, shared by every file in one run.
     /// It is part of the signed message, so it cannot be altered; devices can
     /// use it to reject data older than what they already hold
-    timestamp: u64,
+    #[serde(rename = "t")]
+    generated_at: u64,
 }
 
 fn push_line<T: Serialize>(buf: &mut Vec<u8>, value: &T) -> Result<()> {
@@ -277,11 +294,11 @@ fn build(args: BuildArgs) -> Result<()> {
         let info = tz.to_offset_info(created);
         let (mut cur_off, mut cur_abbr) = (info.offset().seconds(), info.abbreviation().to_owned());
         let header = ZoneHeader {
-            v: &version,
-            n: name,
-            a: cur_abbr.clone(),
-            o: cur_off,
-            u: end,
+            tz_version: &version,
+            iana_name: name,
+            abbreviation: cur_abbr.clone(),
+            offset: cur_off,
+            valid_until: end,
         };
 
         // Only keep transitions that change what a device would display.
@@ -293,9 +310,9 @@ fn build(args: BuildArgs) -> Result<()> {
             let (off, abbr) = (tr.offset().seconds(), tr.abbreviation());
             if off != cur_off || abbr != cur_abbr {
                 transitions.push(Transition {
-                    t: tr.timestamp().as_second(),
-                    o: off,
-                    a: abbr.to_owned(),
+                    timestamp: tr.timestamp().as_second(),
+                    offset: off,
+                    abbreviation: abbr.to_owned(),
                 });
                 cur_off = off;
                 cur_abbr = abbr.to_owned();
@@ -320,12 +337,12 @@ fn build(args: BuildArgs) -> Result<()> {
     push_line(
         &mut body,
         &IndexHeader {
-            tzdata: &version,
-            generated: created.as_second(),
+            tz_version: &version,
+            generated_at: created.as_second(),
         },
     )?;
-    for (n, h) in index {
-        push_line(&mut body, &IndexRow { n, h })?;
+    for (zone_name, hash) in index {
+        push_line(&mut body, &IndexRow { zone_name, hash })?;
     }
     fs::write(
         args.out.join(format!("index{INDEX_FILE_EXT}.ndjson")),
