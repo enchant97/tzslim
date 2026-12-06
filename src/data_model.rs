@@ -67,6 +67,9 @@ pub struct IndexHeader<'a> {
     /// timestamp in every signature of the run)
     #[serde(rename = "t")]
     pub generated_at: i64,
+    /// Number of entries in index
+    #[serde(rename = "en")]
+    pub entry_n: u16,
 }
 
 #[serde_as]

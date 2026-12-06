@@ -136,6 +136,10 @@ fn build(args: BuildArgs) -> Result<()> {
         &IndexHeader {
             tz_version: &version,
             generated_at: created.as_second(),
+            entry_n: index
+                .len()
+                .try_into()
+                .context("exceeded number of index entries allowed (65535)")?,
         },
     )?;
     for (zone_name, hash) in index {

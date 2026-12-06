@@ -14,10 +14,20 @@
             "examples": [
                 1796298581
             ]
+        },
+        "en": {
+            "type": "integer",
+            "title": "Entry Number",
+            "examples": [
+                598
+            ],
+            "minimum": 0,
+            "maximum": 65535
         }
     },
     "required": [
         "v",
-        "t"
+        "t",
+        "en"
     ]
 }
