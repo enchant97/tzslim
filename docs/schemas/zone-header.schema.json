@@ -35,6 +35,15 @@
             "examples": [
                 2048759381
             ]
+        },
+        "tn": {
+            "type": "integer",
+            "title": "Number Of Transitions",
+            "examples": [
+                16
+            ],
+            "minimum": 0,
+            "maximum": 65535
         }
     },
     "required": [

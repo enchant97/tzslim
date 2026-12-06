@@ -36,6 +36,9 @@ pub struct ZoneHeader<'a> {
     /// Data is valid up to here; refetch after
     #[serde(rename = "u")]
     pub valid_until: i64,
+    /// Number of transitions
+    #[serde(rename = "tn")]
+    pub transitions_n: u16,
 }
 
 pub struct ZoneDoc<'a> {

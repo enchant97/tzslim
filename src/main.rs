@@ -84,15 +84,9 @@ fn build(args: BuildArgs) -> Result<()> {
 
         let info = tz.to_offset_info(created);
         let (mut cur_off, mut cur_abbr) = (info.offset().seconds(), info.abbreviation().to_owned());
-        let header = ZoneHeader {
-            tz_version: &version,
-            iana_name: name,
-            abbreviation: cur_abbr.clone(),
-            offset: cur_off,
-            valid_until: end,
-        };
 
         // Only keep transitions that change what a device would display.
+        // TODO ensure max transition number is never exceeded
         let mut transitions = Vec::new();
         for tr in tz
             .following(created)
@@ -109,6 +103,18 @@ fn build(args: BuildArgs) -> Result<()> {
                 cur_abbr = abbr.to_owned();
             }
         }
+
+        let header = ZoneHeader {
+            tz_version: &version,
+            iana_name: name,
+            abbreviation: cur_abbr.clone(),
+            offset: cur_off,
+            valid_until: end,
+            transitions_n: transitions
+                .len()
+                .try_into()
+                .context("exceeded number of transitions allowed (65535)")?,
+        };
 
         let (file, trailer) = integrity.seal(
             ZoneDoc {
