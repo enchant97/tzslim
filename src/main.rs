@@ -136,6 +136,7 @@ fn build(args: BuildArgs) -> Result<()> {
         &IndexHeader {
             tz_version: &version,
             generated_at: created.as_second(),
+            valid_until: end,
             entry_n: index
                 .len()
                 .try_into()
